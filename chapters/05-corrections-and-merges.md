@@ -18,7 +18,7 @@ A correction usually arrives as the whole hour, re-delivered, and not as a few r
 
 Corrections here are built in code, from the real cut of [chapter 1](#land-three-hours). The helper `hour_corrections` halves the counts of 20 page titles in hour 02, rounding down. The late row is a copy of the hour's first row, with a page title that the first delivery never had. Only the correction batch is generated; the pageviews rows are the ones chapter 1 cut.
 
-**Working rule:** Before you write a correction, check that its batch holds each key once. pyiceberg and DuckLake refuse a batch with a repeated key, each in its own way, and a retry does not fix the data. The [production section](#corrections-production-failures) shows the failures.
+**Working rule:** Before you write a correction, check that its batch holds each key once. pyiceberg refuses a batch with a repeated key, but DuckLake at the pinned DuckDB writes it without an error, so the check is yours to run. The [production section](#corrections-production-failures) shows the failures.
 
 ## Delete rows, and what each format writes {#delete-rows-iceberg-and-delta}
 
@@ -117,7 +117,7 @@ The changed count adds the two kinds of change together, so the split needs the 
 
 DuckLake is attached with inlining off in these examples, as [chapter 1](#files-metadata-and-commit) explains, so each load writes data files rather than rows in the catalog. The merge's counts are of rows.
 
-**Working rule:** Write a `MERGE` with a `WHEN MATCHED AND` condition that compares the columns you update, so that a rerun changes nothing. Make sure the source holds each key once before you run it. DuckLake refuses a merge that matches one target row to two source rows, and the [production section](#corrections-production-failures) shows the error.
+**Working rule:** Write a `MERGE` with a `WHEN MATCHED AND` condition that compares the columns you update, so that a rerun changes nothing. Count the source's repeated keys before you run it, and stop when the count is above zero. At the pinned DuckDB, DuckLake no longer refuses a merge that matches one target row to two source rows, as the [production section](#corrections-production-failures) shows.
 
 ## Merge a changed label into the domains table {#merge-domains-table}
 
@@ -135,11 +135,15 @@ Merging one label, `fr` from `French` to `French (France)`, changes {{out:merge-
 
 Corrections go wrong in practice through a repeated key, a loop of single-row deletes and a snapshot count that surprises whoever reads the history. Each one is cheap to check before the write and expensive to find afterwards, so the checks belong in the job that writes the batch.
 
-**A repeated key in the batch.** A correction sent twice, or two rows with the same key from a bad join, makes the batch invalid. This example sends one corrected row twice, and pyiceberg refuses the upsert before it writes anything.
+**A repeated key in the batch.** A correction sent twice, or two rows with the same key from a bad join, makes the batch invalid. This example sends one corrected row twice. Before any write, it counts the keys that appear more than once in the batch, the check a pipeline should run, and asserts the count. Then it sends the batch to both formats.
 
 [Example: duplicate-source-keys](../examples/duplicate-source-keys.py)
 
-Both refusals leave the table with as many rows as it held before the write. The Iceberg upsert raises a `ValueError`, and the table still holds {{out:duplicate-source-keys:Iceberg rows after the failed upsert}} rows. The DuckLake merge raises an `InvalidInputException` that names the cause, a target row that matched more than one source row, and the table still holds {{out:duplicate-source-keys:DuckLake rows after the failed merge}} rows. A pipeline that catches the error and retries the same batch fails again, because the batch is the problem. Deduplicate the source by key before the write. Delta Lake's merge with a repeated key is not tested here ([see the first section](#late-data-as-correction)).
+The check finds {{out:duplicate-source-keys:repeated keys in the batch}} repeated key, the row the example doubled. pyiceberg finds it too and refuses the upsert before it writes anything: the Iceberg upsert raises a `ValueError`, and the table still holds {{out:duplicate-source-keys:Iceberg rows after the failed upsert}} rows.
+
+The DuckLake merge at the pinned DuckDB raises no error. It reports {{out:duplicate-source-keys:rows the DuckLake merge changed}} changed rows for {{out:duplicate-source-keys:corrected keys in the batch}} corrected keys, so it applied the repeated key twice. The table still holds {{out:duplicate-source-keys:DuckLake rows after the merge}} rows, and the repeated key holds the corrected value, in one row, on every run. Both copies in this batch carry the same value, so the result doesn't depend on which copy the merge applied last, and the book doesn't test two copies that differ. At the book's previous DuckDB pin, the same merge refused the batch with an `InvalidInputException` that named the cause, a target row that matched more than one source row. The [DuckDB release notes](https://github.com/duckdb/duckdb/releases/tag/v2.0.1) for the pinned version don't mention the change.
+
+The lesson outlasts either behaviour: don't rely on the engine to refuse a repeated key, because this one did and then stopped. Count the batch's repeated keys before the merge, as the example does, and stop the write when the count is above zero. A job that only catches a refusal now writes the batch. Delta Lake's merge with a repeated key is not tested here ([see the first section](#late-data-as-correction)).
 
 **A loop of single-row deletes.** Copy-on-write makes each delete a commit that rewrites the files that hold its matches. Ten deletes in a loop rewrite the file that holds their matches ten times and leave ten snapshots or versions behind. The cost model, not a measurement here, is what suggests it. Collect the rows to delete, then write one delete with a predicate that covers them.
 
@@ -159,6 +163,6 @@ Both refusals leave the table with as many rows as it held before the write. The
 - Snapshot counts are read from the snapshot list. The chapter does not treat one call as one commit.
 - The DuckLake examples turn inlining off, as [chapter 1](#what-a-table-format-adds) explains, so the counts describe data files.
 - The corrections are built in code, and the late row is generated, so what these examples show is the write path, not the history of a real correction.
-- The duplicate-key example shows the refusal itself, not a description of it, so the failure is in the output a reader sees.
+- The duplicate-key example counts the batch's repeated keys and asserts the count before any write, so the check is part of its run, and it prints what each format then does with the batch.
 - The chapter has no Delta Lake upsert or merge example, so it makes no claim about deltalake's merge beyond the delete.
 - The late row and the correction share one batch, so one call shows both an update and an insert.

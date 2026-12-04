@@ -99,7 +99,7 @@ description: "Use when you create or append to an Iceberg (pyiceberg), Delta Lak
 **Check:** Run [the example](examples/redeliver-hour-upsert.py). The second upsert should report {{out:redeliver-hour-upsert:rows updated on second upsert}} updated and {{out:redeliver-hour-upsert:rows inserted on second upsert}} inserted rows.
 
 **Pitfalls:**
-- A repeated key fails the write, and a retry of the same batch fails again, so deduplicate first. One upsert can add up to three snapshots, so count snapshots from the snapshot list. [What goes wrong in production](#corrections-production-failures)
+- Count the batch's repeated keys before any write, and stop above zero, because DuckLake's merge applies a repeated key without an error. One upsert can add up to three snapshots, so count snapshots from the snapshot list. [What goes wrong in production](#corrections-production-failures)
 
 ## Compact small files
 

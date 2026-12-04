@@ -11,7 +11,7 @@ say = "The code loads the six hours into the DuckLake copy, then merges the corr
 say = "The code creates the domains table in DuckLake with its four rows, then merges one changed language label into it with the same kind of MERGE. The merge changes {{out:merge-domains-label:rows changed by the merge}} row, a second run changes {{out:merge-domains-label:rows changed by the same merge again}}, and the sorted table follows, one row per domain code."
 
 [examples.duplicate-source-keys]
-say = "The code sends one corrected row twice in a batch and tries to write the batch to Iceberg with an upsert and to DuckLake with a MERGE. Both refuse it. The output shows each error in words and the row count afterwards, which is unchanged in both tables."
+say = "The code sends one corrected row twice in a batch. First it counts the keys that appear more than once, and finds {{out:duplicate-source-keys:repeated keys in the batch}}. Then it writes the batch to Iceberg with an upsert, which refuses it, and to DuckLake with a MERGE, which raises no error and reports {{out:duplicate-source-keys:rows the DuckLake merge changed}} changed rows for {{out:duplicate-source-keys:corrected keys in the batch}} corrected keys. Both tables keep their row count, and the repeated key holds the corrected value."
 
 [[blocks]]
 section = "merge-in-ducklake"

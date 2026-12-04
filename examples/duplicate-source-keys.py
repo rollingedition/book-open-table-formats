@@ -1,8 +1,9 @@
-"""Sends a batch with one key twice to an Iceberg upsert and to a DuckLake MERGE, and prints each refusal with the row count after it. The two error lines carry the point: each names the cause of its refusal."""
+"""Sends a batch with one key twice to an Iceberg upsert and to a DuckLake MERGE, and prints what each does with it. The point rests on the first line, the count of repeated keys a check finds before any write, and on the DuckLake lines: the merge accepts the batch without an error."""
 
 import pyarrow as pa
+import pyarrow.compute as pc
 
-from lib.lakehouse import KEY, hour_corrections, load_three_formats, new_warehouse, read_cut_hour, safe_error, scan_arrow
+from lib.lakehouse import KEY, hour_corrections, load_three_formats, new_warehouse, read_cut_hour, safe_error, scan_arrow, sql_rows
 
 MERGE = """
 MERGE INTO lake.wiki.pageviews_hourly AS t
@@ -23,6 +24,12 @@ def main():
         changed = [i for i, after in enumerate(corrected["views"].to_pylist()) if after != before[i]]
         doubled = pa.concat_tables([corrected, corrected.slice(changed[0], 1)])
 
+        # The check a pipeline runs before any write: count the keys that appear more than once in the batch.
+        repeated = pc.sum(pc.greater(doubled.group_by(list(KEY)).aggregate([([], "count_all")])["count_all"], 1)).as_py()
+        assert repeated == 1, repeated  # the one corrected row sent twice; a pipeline stops the write here when it is above 0
+        print("repeated keys in the batch:", repeated)
+        print("corrected keys in the batch:", len(changed))
+
         try:
             iceberg.upsert(doubled, join_cols=list(KEY))
             print("Iceberg upsert: no error")
@@ -30,14 +37,14 @@ def main():
             print("Iceberg upsert:", safe_error(exc, wh))  # safe_error replaces the warehouse path, so no local path is printed
         print("Iceberg rows after the failed upsert:", scan_arrow(iceberg).num_rows)
 
-        lake.register("batch", doubled)
-        try:
-            lake.execute(MERGE)
-            print("DuckLake merge: no error")
-        except Exception as exc:
-            print("DuckLake merge:", safe_error(exc, wh))
-        print("DuckLake rows after the failed merge:", lake.execute("SELECT count(*) FROM lake.wiki.pageviews_hourly").fetchall()[0][0])
-
+        # MERGE returns the number of target rows it changed, counted once per source row; a refusal would end the run here
+        print("rows the DuckLake merge changed:", sql_rows(lake, MERGE, batch=doubled)[0][0])
+        print("DuckLake rows after the merge:", lake.execute("SELECT count(*) FROM lake.wiki.pageviews_hourly").fetchall()[0][0])
+        # both copies carry the corrected count, so either one winning leaves one row with that count
+        views = sql_rows(lake, "SELECT t.views, r.views FROM lake.wiki.pageviews_hourly t JOIN repeat r USING (hour_utc, domain_code, page_title)",
+                         repeat=doubled.slice(doubled.num_rows - 1, 1))  # the last row is the copy the example appended
+        assert len(views) == 1 and views[0][0] == views[0][1], views
+        print("repeated key holds the correction: yes")
 
 if __name__ == "__main__":
     try:
