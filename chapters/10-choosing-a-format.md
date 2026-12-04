@@ -95,11 +95,11 @@ The Delta Lake protocol, at the release tag its link names, says a table with de
 
 [Example: feature-check](../examples/feature-check.py)
 
-Turning the setting on changes what readers must support. Once it is on, the table declares minimum reader version {{out:feature-check:minimum reader version}} and minimum writer version {{out:feature-check:minimum writer version}}. Its reader features are `{{out:feature-check:reader features}}`, and a reader must implement every one of them. We set only the deletion vector setting, so deltalake added the other two features on its own.
+Turning the setting on changes what readers must support. Once it is on, the table declares minimum reader version {{out:feature-check:minimum reader version}} and minimum writer version {{out:feature-check:minimum writer version}}. Its reader features are `{{out:feature-check:reader features}}`, and a reader must implement every one of them. We set only the deletion vector setting, so deltalake added `timestampNtz` on its own.
 
 At this pin deltalake declares the feature but still deletes by rewriting the file. The delete of rows below 180 views removed {{out:feature-check:rows deleted}} rows and rewrote {{out:feature-check:data files rewritten}} data file, and the table holds {{out:feature-check:deletion vector files}} deletion vector files. `QueryBuilder` reads {{out:feature-check:rows through QueryBuilder}} rows afterward. The book reads Delta tables only through `QueryBuilder`, as [chapter 8](#find-delta-by-path) shows.
 
-Every feature in the list matters, not only the deletion vector. A reader that lacks `timestampNtz` or `variantType` has the same problem as one that lacks `deletionVectors`. Compare the printed feature lists with each reader's own list after every change.
+Every feature in the list matters, not only the deletion vector. A reader that lacks `timestampNtz` has the same problem as one that lacks `deletionVectors`. Compare the printed feature lists with each reader's own list after every change.
 
 So a deletion vector setting is a protocol change for every reader of the table, and the write succeeds before any reader is tested. Turn it on only when every reader in your set implements the `deletionVectors` feature. Otherwise keep copy-on-write.
 

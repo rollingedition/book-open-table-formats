@@ -5,15 +5,15 @@
 # examples/lib/lakehouse.py decompresses it into a temporary directory, checks
 # the SHA-256 of the decompressed file against `sha256` below, and then LOADs it
 # by path. The decompressed file is never written into the repository.
-url = "https://extensions.duckdb.org/v2.0.0/linux_amd64/ducklake.duckdb_extension.gz"
-duckdb_version = "2.0.0"
+url = "https://extensions.duckdb.org/v2.0.1/linux_amd64/ducklake.duckdb_extension.gz"
+duckdb_version = "2.0.1"
 platform = "linux_amd64"
 vendored_file = "ducklake.duckdb_extension.gz"
-sha256_gz = "ff1c730a5d5a7cb14ed9547ba15c259c24805eb4cf12c17727c2a4faffe1ada7"
-size_bytes_gz = 17217388
-sha256 = "4b497cf95d768004d34a97e7098d33f687e994dc523945948c321af25061b39b"
-size_bytes = 54873022
+sha256_gz = "3c8d4b154527efd2ccf07e2f0294003cfcfd7087543ba667faafd9ae41c3f704"
+size_bytes_gz = 17555781
+sha256 = "7a406c72e7783a1b862f7536b5553df978453bd5e2215274e0044ffcc2ca988d"
+size_bytes = 55383518
 licence = "MIT"
 licence_file = "LICENSE"
 upstream = "https://github.com/duckdb/ducklake"
-fetched = "2026-11-06"
+fetched = "2026-12-04"
