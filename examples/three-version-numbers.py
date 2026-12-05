@@ -43,9 +43,11 @@ def main():
             print(f"after hour {hour:02d}, DuckLake {lake_labels[snapshot]} rows: {lake}")
 
         try:
-            wh.con.execute(TIME_COLUMN).fetchall()
+            first_time = wh.con.execute(TIME_COLUMN).fetchall()[0][0]
+            # the type and its time zone class, never the time itself, which changes with every run
+            print(f"snapshot time type: {type(first_time).__name__} in {type(first_time.tzinfo).__name__}")
         except Exception as exc:
-            print(f"select time: {safe_error(exc, wh)}")
+            print(f"snapshot time type: {safe_error(exc, wh)}")
 
 
 if __name__ == "__main__":

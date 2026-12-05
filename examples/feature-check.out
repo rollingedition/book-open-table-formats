@@ -1,6 +1,6 @@
 minimum reader version: 3
 minimum writer version: 7
-reader features: deletionVectors, timestampNtz, variantType
+reader features: deletionVectors, timestampNtz
 rows deleted: 82
 data files rewritten: 1
 rows through QueryBuilder: 417
