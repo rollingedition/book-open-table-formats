@@ -15,6 +15,9 @@ definition = "A table's metadata is a record of the table's schema and of the da
 section = "what-a-table-format-adds"
 example = "rough-lakehouse"
 
+[concepts.relations]
+prerequisite-of = ["data-engineering/commit", "catalog"]
+
 [[concepts]]
 id = "commit"
 term = "commit"
@@ -33,6 +36,7 @@ definition = "An Iceberg table keeps a metadata file that records its schema, it
 section = "what-a-table-format-adds"
 
 [concepts.relations]
+prerequisite-of = ["registered-name"]
 part-of = ["table-formats/metadata"]
 
 [[concepts]]
@@ -62,6 +66,10 @@ aliases = ["snapshots"]
 definition = "The Apache Iceberg table spec defines a snapshot as the state of a table at some time, which a reader uses to find every data file in the table."
 section = "files-metadata-and-commit"
 example = "snapshot-history"
+
+[concepts.relations]
+prerequisite-of = ["scan", "expiry", "orphan"]
+part-of = ["table-formats/metadata"]
 
 [[concepts]]
 id = "append"
@@ -110,6 +118,7 @@ section = "query-with-duckdb"
 example = "scan-into-duckdb"
 
 [concepts.relations]
+prerequisite-of = ["cutover-problem"]
 implemented-by = [{ to = "pyiceberg", versions = ">=0.12" }]
 
 [[concepts]]
@@ -132,6 +141,7 @@ section = "every-commit-is-a-snapshot"
 example = "snapshot-history"
 
 [concepts.relations]
+broader = ["data-engineering/commit"]
 contrasts-with = ["data-engineering/snapshot-id"]
 
 [[concepts]]
@@ -143,6 +153,7 @@ example = "three-version-numbers"
 applies_to = ["duckdb"]
 
 [concepts.relations]
+part-of = ["table-formats/catalog"]
 broader = ["snapshot"]
 implemented-by = [{ to = "duckdb", versions = ">=2.0" }]
 
@@ -155,6 +166,7 @@ section = "columns-tracked-by-id"
 example = "rename-by-id"
 
 [concepts.relations]
+part-of = ["table-formats/metadata"]
 same-as = ["https://rollingedition.com/concepts/data-warehousing/field-id"]
 
 [[concepts]]
@@ -201,6 +213,7 @@ section = "daily-to-hourly-partitions"
 example = "day-then-hour-spec"
 
 [concepts.relations]
+part-of = ["partition-spec"]
 implemented-by = [{ to = "pyiceberg", versions = ">=0.12" }]
 
 [[concepts]]
@@ -211,6 +224,7 @@ section = "daily-to-hourly-partitions"
 example = "day-then-hour-spec"
 
 [concepts.relations]
+part-of = ["partition-spec"]
 implemented-by = [{ to = "pyiceberg", versions = ">=0.12" }]
 
 [[concepts]]
@@ -220,12 +234,18 @@ definition = "A plan count is a count of files, not of bytes."
 section = "check-what-a-query-scans"
 example = "plan-files-by-partition"
 
+[concepts.relations]
+measured-from = ["scan"]
+
 [[concepts]]
 id = "partition-columns"
 term = "partitionColumns"
 definition = "The Delta Lake protocol defines `partitionColumns` as an array containing the names of columns by which the data is partitioned."
 section = "partitioning-in-other-formats"
 example = "delta-partition-overwrite"
+
+[concepts.relations]
+contrasts-with = ["partition-spec"]
 
 [[concepts]]
 id = "key"
@@ -236,7 +256,7 @@ section = "late-data-as-correction"
 example = "duplicate-source-keys"
 
 [concepts.relations]
-prerequisite-of = ["correction", "upsert"]
+prerequisite-of = ["correction", "upsert", "merge-statement"]
 
 [[concepts]]
 id = "correction"
@@ -255,6 +275,7 @@ section = "delete-rows-iceberg-and-delta"
 example = "delete-low-views"
 
 [concepts.relations]
+broader = ["commit"]
 prerequisite-of = ["copy-on-write", "merge-on-read"]
 
 [[concepts]]
@@ -289,6 +310,7 @@ section = "delete-rows-iceberg-and-delta"
 example = "delete-low-views"
 
 [concepts.relations]
+narrower = ["https://rollingedition.com/concepts/data-warehousing/position-delete"]
 part-of = ["merge-on-read"]
 
 [[concepts]]
@@ -299,6 +321,7 @@ definition = "Delta Lake also has deletion vectors, which, like DuckLake's exper
 section = "copy-on-write-and-merge-on-read"
 
 [concepts.relations]
+contrasts-with = ["https://rollingedition.com/concepts/data-warehousing/position-delete"]
 broader = ["merge-on-read"]
 
 [[concepts]]
@@ -312,6 +335,7 @@ example = "redeliver-hour-upsert"
 wikidata = "Q94981996"
 
 [concepts.relations]
+contrasts-with = ["data-engineering/append"]
 implemented-by = [{ to = "pyiceberg", versions = ">=0.12" }]
 
 [[concepts]]
@@ -341,6 +365,9 @@ aliases = ["data files"]
 definition = "A data file is a file, Parquet in this book, that holds rows of a table."
 section = "compaction"
 example = "file-counts-before-after"
+
+[concepts.relations]
+prerequisite-of = ["snapshot", "copy-on-write", "compaction"]
 
 [[concepts]]
 id = "compaction"
@@ -415,6 +442,10 @@ section = "vacuum-dry-run-first"
 example = "vacuum-delta-dry-run"
 applies_to = ["deltalake", "duckdb"]
 
+[concepts.relations]
+implemented-by = [{ to = "deltalake", versions = ">=1.6" }, { to = "duckdb", versions = ">=2.0" }]
+contrasts-with = ["table-formats/vacuum"]
+
 [[concepts]]
 id = "rest-catalog"
 term = "Iceberg REST catalog"
@@ -466,6 +497,7 @@ section = "what-a-copy-keeps-and-loses"
 example = "iceberg-to-ducklake-copy"
 
 [concepts.relations]
+prerequisite-of = ["data-engineering/cutover-problem"]
 contrasts-with = ["data-engineering/registered-name"]
 
 [[concepts]]
