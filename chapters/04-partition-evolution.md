@@ -12,7 +12,7 @@ The change has two costs. The first is the work to make it, which depends on whe
 
 ## Partition specs are versioned too {#partition-specs-are-versioned}
 
-A partition spec says how a table groups its rows, for example one group per day of `hour_utc`. In Iceberg the spec is part of the table's metadata, and the manifest that lists each data file records the spec that file was written under. Changing the spec makes a second spec with its own ID. Later writes use the second spec, and the files already on disk keep the spec they were written under. The [Iceberg specification](https://iceberg.apache.org/spec/) says that a changed spec is added to the table's list of partition specs under a unique spec ID, and that each manifest records the ID of the spec used to write it (`partition_spec_id`).
+A partition spec is an Apache Iceberg table's definition of how its rows are split into groups of files: which columns to use and the transform, or rule, applied to each, such as a timestamp's day. A query that filters on those columns can skip the files of the other groups. In this chapter the pageviews table starts with one group per day of `hour_utc`. The spec is part of the table's metadata, and the manifest that lists each data file records the spec that file was written under. Changing the spec makes a second spec with its own ID. Later writes use the second spec, and the files already on disk keep the spec they were written under. The [Iceberg specification](https://iceberg.apache.org/spec/) says that a changed spec is added to the table's list of partition specs under a unique spec ID, and that each manifest records the ID of the spec used to write it (`partition_spec_id`).
 
 That gives the table two partitioning eras side by side. A query reads the spec of each file it opens, so one scan can cover files under several specs. The planner does this for you, so the cost of the change shows up in the plan and the file counts, not in the rows the query returns. A query written against `hour_utc` keeps its text when the spec changes, which is the point of the design. What differs is the set of files the planner opens. The rest of this chapter shows both.
 
@@ -26,9 +26,15 @@ The other two formats handle partitioning differently, and the differences decid
 
 ## Move from daily to hourly partitions {#daily-to-hourly-partitions}
 
-Each example builds its table from [the cut](../examples/data/README.md) again, with the original columns and not the ones [chapter 3](#columns-tracked-by-id) added. To move the table to hours, you swap one transform of `hour_utc` for another. Iceberg partitions by a transform of a column: the day transform puts each row under its calendar day, and the hour transform puts each row under its hour. The pyiceberg library computes these transforms with the `pyiceberg-core` package, and the day transform imports that package when it writes. An install with only `pyiceberg` therefore fails at the first append under a day or hour partition (pyiceberg {{version:pyiceberg}} source, [`pyiceberg/transforms.py`](https://raw.githubusercontent.com/apache/iceberg-python/pyiceberg-0.12.0/pyiceberg/transforms.py), `DayTransform.pyarrow_transform`). The pins in this book include `pyiceberg-core` at {{version:pyiceberg-core}}, next to `pyiceberg` at {{version:pyiceberg}}.
+Each example builds its table from [the cut](../examples/data/README.md) again, with the original columns and not the ones [chapter 3](#columns-tracked-by-id) added. Iceberg partitions by a transform of a column, which turns each value in the column into a partition value. To move the table to hours, you swap one transform of `hour_utc` for another.
 
-The table starts with a day spec. Hours 00 to 02 load under it. Then the spec changes, and hours 03 to 05 load under the hour spec. The change is one `update_spec()` block that removes the day field and adds the hour field:
+The table starts with a day spec. The day transform, in Apache Iceberg, is a partitioning rule that groups rows by the calendar day of a date or timestamp column. A query that filters on that column can then skip the files of other days. Hours 00 to 02 load under it, and all three share one day.
+
+Then the spec changes, and hours 03 to 05 load under the hour spec. The hour transform, in Apache Iceberg, is a partitioning rule that groups rows by the date and hour of a timestamp column, so each hour of each day has a group of its own. A query for one hour can then skip the files of every other hour.
+
+The pyiceberg library computes these transforms with the `pyiceberg-core` package, and the day transform imports that package when it writes. An install with only `pyiceberg` therefore fails at the first append under a day or hour partition (pyiceberg {{version:pyiceberg}} source, [`pyiceberg/transforms.py`](https://raw.githubusercontent.com/apache/iceberg-python/pyiceberg-0.12.0/pyiceberg/transforms.py), `DayTransform.pyarrow_transform`). The pins in this book include `pyiceberg-core` at {{version:pyiceberg-core}}, next to `pyiceberg` at {{version:pyiceberg}}.
+
+The change from day to hour is one `update_spec()` block that removes the day field and adds the hour field:
 
 ```python
 with table.update_spec() as update:
@@ -58,7 +64,7 @@ The three day-partitioned loads kept their files through the change. The output 
 
 ## Check what a query scans {#check-what-a-query-scans}
 
-A [partition spec](#partition-specs-are-versioned) is a way to skip files. Before a query reads a file, the planner looks at the file's partition values and its column bounds, and drops files that cannot match the filter. Your query is only as cheap as the files it does not plan. So the way to check a change is to count the files a typical filter plans, before and after the change, rather than to compare the rows. Planning a scan returns the list of files without reading their rows, so the count is cheap enough to run before every change.
+A [partition spec](#partition-specs-are-versioned) is a way to skip files. Before a query reads a file, the planner looks at the file's partition values and its column bounds, and drops files that cannot match the filter. Your query is only as cheap as the files it does not plan. So the way to check a change is to count the files a typical filter plans, before and after the change, rather than to compare the rows. In this book, a plan count is the number of data files that a query's plan says it must read. Set against the number of files in the table, it shows how many the query skips. Planning a scan returns the list of files without reading their rows, so the count is cheap enough to run before every change.
 
 Pruning is where the change pays off, so plan three scans twice: once under the day spec (see [moving to hourly partitions](#daily-to-hourly-partitions)), and again after the three hour-partitioned loads. Two filters each ask for one hour: hour 01, which was loaded before the change, and hour 04, which was loaded after it. The third has no filter and is a full scan.
 
@@ -77,7 +83,7 @@ For every one-hour filter after the change, not only the two in the table, {{fig
 
 [Example: figure-files-by-spec](../examples/figure-files-by-spec.py)
 
-A plan count is a count of files, not of bytes. Two plans with the same count can read different amounts of data, because files differ in size. The count is still the right first check, because it is the number the planner decides on. When the counts agree and the query is still slow, look at file sizes and at the query itself.
+The plan count is in files, not in bytes. Two plans with the same count can read different amounts of data, because files differ in size. The count is still the right first check, because it is the number the planner decides on. When the counts agree and the query is still slow, look at file sizes and at the query itself.
 
 A full scan pays for every file the table has written. Its plan grows from {{out:plan-files-by-partition:before the change, no filter plans}} files to {{out:plan-files-by-partition:after the change, no filter plans}}, the day-partitioned files plus the hour-partitioned ones. That growth is the cost of keeping old files in place, and it is the reason to count the full scan as well as the filtered ones.
 
@@ -93,7 +99,7 @@ In the other two formats the same change costs something different, though the r
 | Delta Lake | Full overwrite with `schema_mode="overwrite"` | Written again in a later version; old version kept | Row count; file count; partition columns of the old version |
 | DuckLake | `ALTER TABLE ... SET PARTITIONED BY` | Kept; the setting applies to later loads | File count after one load; the partition key |
 
-**Delta Lake** partitions by plain columns, and its partition option takes column names, not expressions. The Delta Lake protocol defines `partitionColumns` as [an array containing the names of columns](https://raw.githubusercontent.com/delta-io/delta/v4.4.1/PROTOCOL.md) by which the data is partitioned. A generated column can compute `day` or `hour` inside the table, but it raises the table's writer protocol, so this book computes both in the writer. A helper, `with_partition_columns`, adds the two string columns from `hour_utc` before each write. The table starts partitioned by `day`, and a change to `hour` is refused unless the write is a full overwrite that also replaces the schema:
+**Delta Lake** partitions by plain columns, and its partition option takes column names, not expressions. `partitionColumns` is the field in a Delta Lake table's metadata that lists the [names of the columns](https://raw.githubusercontent.com/delta-io/delta/v4.4.1/PROTOCOL.md) by which its data is partitioned. It holds names only, so to partition by day, a table needs a column that holds the day. A generated column can compute `day` or `hour` inside the table, but it raises the table's writer protocol, so this book computes both in the writer. A helper, `with_partition_columns`, adds the two string columns from `hour_utc` before each write. The table starts partitioned by `day`, and a change to `hour` is refused unless the write is a full overwrite that also replaces the schema:
 
 ```
 DeltaError: Generic error: Specified table partitioning does not match table partitioning: expected: ["day"], got: ["hour"]. To change partition columns, use full table overwrite with schema overwrite and no replaceWhere predicate.
@@ -109,7 +115,7 @@ The new version holds the same {{out:delta-partition-overwrite:rows after}} rows
 
 The Delta change is a rewrite of the table's current files, not a metadata edit. The table here is small. A large table needs the same rewrite at its own cost, so plan it as a maintenance task with a read window. Every row is also read into memory before the write, so the rewrite needs room for the whole table at once. For a table that does not fit, a copy into a new location is the safer route, and [chapter 9](#check-copy-with-digest) shows how to check such a copy.
 
-**DuckLake** stores partitioning as a table setting in its catalog, and a change applies to later loads only. The [DuckLake documentation](https://ducklake.select/docs/stable/duckdb/advanced_features/partitioning) says the partitioning keys of a table affect only the data written after the change. Set the table to partition by `hour(hour_utc)`, load one more hour, and the file counts before and after that load show the rule at work. The helper attaches the catalog with inlining off, so each load writes a data file, and the count shows what each load did.
+**DuckLake** stores partitioning as a table setting in its catalog, and a change applies to later loads only. The [DuckLake documentation](https://ducklake.select/docs/stable/duckdb/advanced_features/partitioning) says the partitioning keys of a table affect only the data written after the change. DuckLake's `hour` transform groups rows by the hour of the day, whatever the date, where Iceberg's [hour transform](#daily-to-hourly-partitions) keeps the date too. Set the table to partition by `hour(hour_utc)`, load one more hour, and the file counts before and after that load show the rule at work. The helper attaches the catalog with inlining off, so each load writes a data file, and the count shows what each load did.
 
 [Example: ducklake-partition-alter](../examples/ducklake-partition-alter.py)
 

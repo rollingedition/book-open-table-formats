@@ -24,7 +24,7 @@ The three formats in this book use three different catalogs:
 | DuckLake | The catalog file, attached by path | Inside the catalog file |
 | Delta Lake | Nothing; the table's folder path | In the table's folder |
 
-The Iceberg REST catalog is a catalog of another kind, an HTTP API that a service implements, instead of a file. Its [REST catalog page](https://iceberg.apache.org/rest-catalog-spec/) describes a common API, specified with OpenAPI, for interacting with any Iceberg catalog, so that clients need one implementation for all of them. The same page says the protocol uses change-based commits, so the service can resolve conflicts and retry on its side, and that the catalog service writes the root metadata. This chapter runs no REST catalog. Each one needs a running service, and the examples here run offline with no service. The book does not compare the products that implement the protocol.
+Iceberg also has a catalog of another kind, which is a service and not a file. The Iceberg REST catalog is a standard HTTP API through which query engines find Apache Iceberg tables and commit changes to them. Any service can implement it, so one client can work with many catalogs. Its [REST catalog page](https://iceberg.apache.org/rest-catalog-spec/) specifies the API with OpenAPI, and says the protocol uses change-based commits, so the service can resolve conflicts and retry on its side, and that the catalog service writes the root metadata. This chapter runs no REST catalog. Each one needs a running service, and the examples here run offline with no service. The book does not compare the products that implement the protocol.
 
 A catalog can hold more than names. Classifications and retention rules are table metadata too. [*Data Governance as Code*](https://rollingedition.com/data-governance-as-code) covers them, and this book does not teach them.
 
@@ -32,7 +32,7 @@ A catalog can hold more than names. Classifications and retention rules are tabl
 
 ## Register a table in a SQL catalog {#register-iceberg-in-sql-catalog}
 
-The pyiceberg `SqlCatalog` keeps its list of tables in a database. You give it a `uri` for that database and a `warehouse` for the folder where it writes data files and metadata. This book uses a SQLite file for the database and a local folder for the warehouse. The [pyiceberg configuration page](https://py.iceberg.apache.org/configuration/) says the SQL catalog needs a database behind it, and warns that SQLite is not built for concurrency and suits exploratory or development use. These examples are for development, so that limit does not change anything in them. A production catalog needs a database that several writers can use.
+A SQL catalog is an Apache Iceberg catalog that keeps its list of tables, with the location of each one's current metadata file, in a relational database such as SQLite. It needs no separate catalog service. In pyiceberg it is the `SqlCatalog` class. You give it a `uri` for the database and a `warehouse` for the folder where it writes data files and metadata. This book uses a SQLite file for the database and a local folder for the warehouse. The [pyiceberg configuration page](https://py.iceberg.apache.org/configuration/) says the SQL catalog needs a database behind it, and warns that SQLite is not built for concurrency and suits exploratory or development use. These examples are for development, so that limit does not change anything in them. A production catalog needs a database that several writers can use.
 
 The next example opens the same catalog file a second time, with the same name, and reads the table through that second object. It then registers a second name for the table's metadata, and shows what a catalog object with a different name can see.
 
@@ -52,7 +52,7 @@ A loaded table keeps the state it had when it was loaded. An object from before 
 
 `register_table(identifier, metadata_location)` adds a name for an existing metadata file. The [pyiceberg API page](https://py.iceberg.apache.org/api/) gives it as the way to register a table from its metadata, and says that passing `overwrite=True` replaces an entry that already exists. The example registers the table's metadata under `archive.pageviews_copy`, in a namespace it creates first. The archive name reads the same rows as the original table, {{out:register-iceberg-table:rows in archive copy}} of them. Both names point at the same metadata, and the registration writes no data files.
 
-A registered name is a second route to the table as it was when registered, not a live second route: the first commit through either name makes it a second table that shares the old data files. Treat a second name as a read route, and not as a backup.
+In this book, a registered name is a second name for an Apache Iceberg table, added to a catalog by pointing it at one of the table's metadata files. It doesn't follow changes made through the original name, so the first commit through either name splits the table in two. The two still share the old data files. Treat a second name as a read route, and not as a backup.
 
 [Example: registered-names-split](../examples/registered-names-split.py)
 
@@ -64,7 +64,7 @@ The two names still list {{out:registered-names-split:data files both names list
 
 ## Attach a DuckLake catalog {#attach-ducklake-catalog}
 
-DuckLake's catalog is a database file, and DuckDB attaches it with an `ATTACH` statement that starts with `ducklake:` and gives the file's path. The data path, the folder where DuckLake writes Parquet files, is stored in the catalog. The [DuckLake connecting page](https://ducklake.select/docs/stable/duckdb/usage/connecting) says the data storage location only has to be given when a new DuckLake is created, and that the location is loaded from the catalog database after that. The helper `connect_ducklake` loads DuckLake into the DuckDB session with downloads off, and `attach_ducklake` runs the `ATTACH` for a catalog file under a folder.
+DuckLake's catalog is a database file, and DuckDB attaches it with an `ATTACH` statement that starts with `ducklake:` and gives the file's path. The data path, in DuckLake, is the storage location where a catalog's tables keep their Parquet files, such as a folder. It's given when the catalog is created and is recorded in the catalog, so later connections need only the catalog. The [DuckLake connecting page](https://ducklake.select/docs/stable/duckdb/usage/connecting) describes both steps. The helper `connect_ducklake` loads DuckLake into the DuckDB session with downloads off, and `attach_ducklake` runs the `ATTACH` for a catalog file under a folder.
 
 The next example creates `wiki.domains` in a fresh DuckLake catalog, detaches it, and attaches the file again with no data path. It then lists the tables in the `wiki` schema of the file.
 

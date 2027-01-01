@@ -12,7 +12,7 @@ The examples in this chapter pin {{version:pyiceberg}} for pyiceberg, {{version:
 
 ## What a copy keeps and loses {#what-a-copy-keeps-and-loses}
 
-A copy reads the rows of one table at one moment and writes them into another table, here in another format. Each target library writes its own data files, its own metadata and its own history. What survives the trip is what both sides can represent: the rows, and the columns whose types both sides support. Everything else stays with the source, or has to be set again on the target by hand.
+A copy of a table is a second table filled with the first one's rows as they stood at one moment. It is independent from then on: later changes to the original don't reach it. Here the second table is in another format. Each target library writes its own data files, its own metadata and its own history. What survives the trip is what both sides can represent: the rows, and the columns whose types both sides support. Everything else stays with the source, or has to be set again on the target by hand.
 
 The losses are easiest to see as a table. Each row names a part of the table, what the copy does with it, and where this chapter shows the result.
 
@@ -40,7 +40,7 @@ The source is partitioned by the hour of `hour_utc`, which is the layout that [m
 
 [Example: iceberg-to-ducklake-copy](../examples/iceberg-to-ducklake-copy.py)
 
-The helper `scan_arrow` reads the source at its current snapshot and returns every row of that snapshot as one Arrow table. The copy therefore holds the rows of one moment, the last commit that the scan saw. Writers that commit after the scan are not in the copy, and nothing in the copy tells you so. Commits that land after a copy's scan and never reach the copy are the cutover problem, which the production section returns to.
+The helper `scan_arrow` reads the source at its current snapshot and returns every row of that snapshot as one Arrow table. The copy therefore holds the rows of one moment, the last commit that the scan saw. Rows that are committed after the scan are not in the copy, and nothing in the copy tells you so. In this book, the cutover problem is that writes keep reaching the original table after a job has copied it, so the copy is out of date when readers switch to it. The writers have to stop before the copy, or their later changes have to be copied too. The [production section](#migration-production-failures) returns to it.
 
 Two questions decide the copy: did the rows and layout arrive, and what history came with them? The output answers both.
 
@@ -102,7 +102,7 @@ The pageviews table records hours, so the case never reaches the problem. A tabl
 
 ## Check each copy with a sorted digest {#check-copy-with-digest}
 
-A matching row count does not prove that the values match. A copy can keep the count and change one value, and the count will not show it. A digest does. The digest of a table is a hash of its sorted rows: `digest_rows` sorts the rows, writes each one out as a line of text and hashes the result. The sort makes the digest independent of the order in which the rows come back, so two copies with the same rows get the same digest, however each format returns them. `digest_rows` runs on both copies, and on a copy with one view count changed on purpose:
+A matching row count does not prove that the values match. A copy can keep the count and change one value, and the count will not show it. A digest does. A digest is a short value computed from data by a hash function, used to check whether two copies hold the same content. For a table, sorting the rows first makes the digest ignore the order they're stored in. The book's `digest_rows` sorts the rows, writes each one out as a line of text and hashes the result, so two copies with the same rows get the same digest, however each format returns them. It runs on both copies, and on a copy with one view count changed on purpose:
 
 [Example: verify-copies-by-digest](../examples/verify-copies-by-digest.py)
 

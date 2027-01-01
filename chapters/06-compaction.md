@@ -4,7 +4,7 @@ chapter_id: compaction
 
 # Compact the small files that hourly appends leave
 
-This chapter shows you how to count the data files a table holds, merge them into fewer files in Delta Lake, DuckLake and Iceberg, and say what each merge leaves on disk. The trouble starts with the loads. The pageviews table from the [first chapter](#first-table) is loaded once an hour into each of the three formats. Each load is a commit, and each commit writes its own data files. A data file is a file, Parquet in this book, that holds rows of a table.
+This chapter shows you how to count the data files a table holds, merge them into fewer files in Delta Lake, DuckLake and Iceberg, and say what each merge leaves on disk. The trouble starts with the loads. The pageviews table from the [first chapter](#first-table) is loaded once an hour into each of the three formats. Each load is a commit, and each commit writes its own data files. A data file is a file, often Parquet, that holds some of a table's rows, as opposed to the metadata that tracks which files make up the table. A table is usually spread over many of them. Every data file in this book is Parquet.
 
 ## Hourly appends leave small files {#hourly-appends-leave-small-files}
 
@@ -12,7 +12,7 @@ Every commit that appends rows writes at least one data file. A table that takes
 
 The count of files is the number to watch, because it grows with time. File size matters too, but this book prints no file sizes, since a size in bytes changes from one run to the next. Counting files is also the honest check on a compaction. The rows should be the same before and after, and the file count should drop.
 
-The fix is compaction. Compaction rewrites many small data files into fewer, larger ones. A compaction is a commit like any other. It writes the replacement files, lists them in the metadata, and leaves the old files on disk for as long as the table's history still refers to them. [Chapter 7](#expiry-and-cleanup) covers when those old files can go.
+The fix is compaction. Compaction, in an open table format, is rewriting many small data files into fewer, larger ones without changing the table's rows. A query then has fewer files to open, and the table's metadata has fewer to list. A compaction is a commit like any other. It writes the replacement files, lists them in the metadata, and leaves the old files on disk for as long as the table's history still refers to them. [Chapter 7](#expiry-and-cleanup) covers when those old files can go.
 
 The three formats have three different calls for it. The table below shows what each one did to the six hourly files this chapter builds.
 
