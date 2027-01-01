@@ -11,7 +11,7 @@ label = "Open table formats"
 id = "metadata"
 term = "metadata"
 context = "table-formats"   # elsewhere in data engineering, metadata is any data about data, as a data catalog holds; here it is a table's own record of its schema and files
-definition = "A table's metadata is a record of the table's schema and of the data files that make up the table at each point in its history."
+definition = "Metadata, in an open table format, is the record, kept apart from the rows, of a table's schema and of which data files made up the table at each point in its history. Query engines read it to find the files they need."
 section = "what-a-table-format-adds"
 example = "rough-lakehouse"
 
@@ -22,7 +22,7 @@ prerequisite-of = ["data-engineering/commit", "catalog"]
 id = "commit"
 term = "commit"
 aliases = ["commits"]
-definition = "A change to the table is a commit, which writes new metadata in a single step."
+definition = "A commit, in a table format such as Apache Iceberg, is a single all-or-nothing change to a table. It writes new metadata in one step, so readers see the table before the change or after it, never halfway."
 section = "what-a-table-format-adds"
 example = "append-hours"
 
@@ -32,7 +32,7 @@ prerequisite-of = ["snapshot"]
 [[concepts]]
 id = "metadata-file"
 term = "metadata file"
-definition = "An Iceberg table keeps a metadata file that records its schema, its partition specs and its snapshots, and names the current one."
+definition = "A metadata file, in Apache Iceberg, is the file that describes a whole table: its columns, its partitioning and its snapshots, the saved states that can be read. Every change to the table writes a new one, and the table's catalog points to the current one."
 section = "what-a-table-format-adds"
 
 [concepts.relations]
@@ -42,7 +42,7 @@ part-of = ["table-formats/metadata"]
 [[concepts]]
 id = "manifest-list"
 term = "manifest list"
-definition = "the manifest list names manifests"
+definition = "A manifest list, in Apache Iceberg, is the file that describes one snapshot, a saved state of a table. It names the manifests, the files that in turn list the data and delete files, and summarizes each one so that a query can skip those it doesn't need."
 section = "what-a-table-format-adds"
 
 [concepts.relations]
@@ -52,7 +52,7 @@ part-of = ["table-formats/metadata"]
 id = "manifest"
 term = "manifest"
 aliases = ["manifests"]
-definition = "each manifest names data files or delete files along with their statistics"
+definition = "A manifest is a file in an Apache Iceberg table that lists some of the table's data or delete files, with column statistics for each. A query engine reads it to skip files that can't hold matching rows."
 section = "what-a-table-format-adds"
 
 [concepts.relations]
@@ -63,7 +63,7 @@ same-as = ["https://rollingedition.com/concepts/data-warehousing/manifest"]
 id = "snapshot"
 term = "snapshot"
 aliases = ["snapshots"]
-definition = "The Apache Iceberg table spec defines a snapshot as the state of a table at some time, which a reader uses to find every data file in the table."
+definition = "A snapshot, in an open table format, is the saved state of a table, or of a whole DuckLake catalog, at one moment. Through it, a reader finds every data file that the table held then, so a query can go back and read the table as it was."
 section = "files-metadata-and-commit"
 example = "snapshot-history"
 
@@ -74,7 +74,7 @@ part-of = ["table-formats/metadata"]
 [[concepts]]
 id = "append"
 term = "append"
-definition = 'For an append, the operation is `append`, which the Iceberg spec describes as "Only data files were added and no files were removed."'
+definition = "An append is a write that adds new rows to a table without changing or removing existing ones. In Apache Iceberg, it adds data files and removes none."
 section = "files-metadata-and-commit"
 example = "append-hours"
 
@@ -85,14 +85,14 @@ broader = ["operation"]
 id = "catalog"
 term = "catalog"
 context = "table-formats"   # elsewhere in data engineering, a data catalog is a governance inventory of data sets; here it is the registry from a table name to its current metadata, or the metadata itself in DuckLake
-definition = "An Iceberg table needs a catalog, which is the registry that maps a table name to the table's current metadata; a DuckLake catalog holds that metadata itself."
+definition = "A catalog, in an open table format, is the registry that query engines use to find a table by its name. It points to the table's current metadata, as in Apache Iceberg, or holds that metadata itself, as in DuckLake."
 section = "create-catalog-and-table"
 
 [[concepts]]
 id = "snapshot-summary"
 term = "snapshot summary"
 aliases = ["summary"]
-definition = "The snapshot summary is what each snapshot records about the commit that made it"
+definition = "A snapshot summary, in Apache Iceberg, is the record that each snapshot keeps of what its commit did: the kind of change and, usually, counts such as the rows and files added. It lets you see what changed without reading the table's data."
 section = "append-each-hour"
 example = "append-hours"
 
@@ -103,7 +103,7 @@ part-of = ["snapshot"]
 id = "snapshot-id"
 term = "snapshot ID"
 aliases = ["snapshot IDs"]
-definition = "An Iceberg snapshot ID is a long integer that the spec requires to be unique"
+definition = "A snapshot ID is the unique number that Apache Iceberg gives to each snapshot, a saved state of a table. A query that names the ID reads the table as it was then, as long as the snapshot and its files are still kept."
 section = "append-each-hour"
 example = "read-as-of-snapshot"
 
@@ -113,7 +113,7 @@ part-of = ["snapshot"]
 [[concepts]]
 id = "scan"
 term = "scan"
-definition = "A scan is the table's own reading of a snapshot."
+definition = "A scan, in a table format such as Apache Iceberg, is a read of a table as it stood at one snapshot, or saved state. It uses the table's metadata to find the data files that could hold the rows asked for, then reads only those."
 section = "query-with-duckdb"
 example = "scan-into-duckdb"
 
@@ -124,7 +124,7 @@ implemented-by = [{ to = "pyiceberg", versions = ">=0.12" }]
 [[concepts]]
 id = "operation"
 term = "operation"
-definition = "A snapshot's summary has a required field, `operation`, which is one of `append`, `replace`, `overwrite` or `delete`."
+definition = "In Apache Iceberg, the operation is the field in a snapshot's summary that says what kind of change made the snapshot: `append`, `replace`, `overwrite` or `delete`. A program that reads the table's history can use it to skip the snapshots it has no use for."
 section = "every-commit-is-a-snapshot"
 example = "snapshot-history"
 
@@ -136,7 +136,7 @@ id = "version"
 term = "version"
 aliases = ["versions", "Delta version"]
 context = "table-formats"   # elsewhere in data engineering, a version is a release of a package or a data set; here it is one commit to a Delta Lake table
-definition = "Delta Lake calls each commit a version"
+definition = "A version, in Delta Lake, is the state of a table after one commit, numbered from 0 upwards. Each commit makes a new one, and you can query an earlier one by its number as long as its files are kept."
 section = "every-commit-is-a-snapshot"
 example = "snapshot-history"
 
@@ -147,7 +147,7 @@ contrasts-with = ["data-engineering/snapshot-id"]
 [[concepts]]
 id = "ducklake-snapshot"
 term = "DuckLake snapshot"
-definition = "DuckLake keeps a snapshot for each change to the catalog, and the change includes creating a schema and creating a table."
+definition = "A DuckLake snapshot is the numbered state of everything in a DuckLake catalog, its schemas, tables and data, after one commit. Unlike an Iceberg snapshot, which covers one table, it lets you query the whole catalog as it was then."
 section = "versions-in-ducklake-and-delta"
 example = "three-version-numbers"
 applies_to = ["duckdb"]
@@ -161,7 +161,7 @@ implemented-by = [{ to = "duckdb", versions = ">=2.0" }]
 id = "field-id"
 term = "field ID"
 aliases = ["field IDs"]
-definition = "Iceberg gives every column an integer field ID when the column is created, and it matches columns by that ID."
+definition = "A field ID is a permanent integer that Apache Iceberg gives each column of a table when the column is created. Files are read by ID, not by name or position, so a column can be renamed or moved without rewriting data."
 section = "columns-tracked-by-id"
 example = "rename-by-id"
 
@@ -172,14 +172,14 @@ same-as = ["https://rollingedition.com/concepts/data-warehousing/field-id"]
 [[concepts]]
 id = "column-mapping"
 term = "column mapping"
-definition = "The Delta Lake protocol defines an optional column mapping feature that separates the name in the files from the name readers see"
+definition = "Column mapping is an optional Delta Lake feature that separates a column's name in the data files from the name that readers see. In tools that support it, a column can then be renamed or dropped without rewriting the files."
 section = "columns-tracked-by-id"
 example = "delta-rename-trap"
 
 [[concepts]]
 id = "physical-name"
 term = "physical name"
-definition = "with it on, every column gets a physical name stored in the files"
+definition = "A physical name is the name that a column has inside the data files of a Delta Lake table with column mapping turned on. It stays the same for as long as the column exists, whatever name readers see."
 section = "columns-tracked-by-id"
 
 [concepts.relations]
@@ -188,7 +188,7 @@ part-of = ["column-mapping"]
 [[concepts]]
 id = "display-name"
 term = "display name"
-definition = "with it on, every column gets a physical name stored in the files, and the name readers use is a display name that can change without touching the files"
+definition = "A display name is the column name that people see and query in a Delta Lake table with column mapping turned on. It can change without rewriting any data, because the data files hold the column's physical name instead."
 section = "columns-tracked-by-id"
 
 [concepts.relations]
@@ -198,7 +198,7 @@ part-of = ["column-mapping"]
 id = "partition-spec"
 term = "partition spec"
 aliases = ["partition specs"]
-definition = "A partition spec says how a table groups its rows, for example one group per day of `hour_utc`."
+definition = "A partition spec is an Apache Iceberg table's definition of how its rows are split into groups of files: which columns to use and the transform, or rule, applied to each, such as a timestamp's day. A query that filters on those columns can skip the files of the other groups."
 section = "partition-specs-are-versioned"
 example = "day-then-hour-spec"
 
@@ -208,7 +208,7 @@ part-of = ["table-formats/metadata"]
 [[concepts]]
 id = "day-transform"
 term = "day transform"
-definition = "the day transform puts each row under its calendar day"
+definition = "The day transform, in Apache Iceberg, is a partitioning rule that groups rows by the calendar day of a date or timestamp column. A query that filters on that column can then skip the files of other days."
 section = "daily-to-hourly-partitions"
 example = "day-then-hour-spec"
 
@@ -219,7 +219,7 @@ implemented-by = [{ to = "pyiceberg", versions = ">=0.12" }]
 [[concepts]]
 id = "hour-transform"
 term = "hour transform"
-definition = "the hour transform puts each row under its hour"
+definition = "The hour transform, in Apache Iceberg, is a partitioning rule that groups rows by the date and hour of a timestamp column, so each hour of each day has a group of its own. A query for one hour can then skip the files of every other hour."
 section = "daily-to-hourly-partitions"
 example = "day-then-hour-spec"
 
@@ -230,7 +230,7 @@ implemented-by = [{ to = "pyiceberg", versions = ">=0.12" }]
 [[concepts]]
 id = "plan-count"
 term = "plan count"
-definition = "A plan count is a count of files, not of bytes."
+definition = "In this book, a plan count is the number of data files that a query's plan says it must read. Set against the number of files in the table, it shows how many the query skips."
 section = "check-what-a-query-scans"
 example = "plan-files-by-partition"
 
@@ -240,7 +240,7 @@ measured-from = ["scan"]
 [[concepts]]
 id = "partition-columns"
 term = "partitionColumns"
-definition = "The Delta Lake protocol defines `partitionColumns` as an array containing the names of columns by which the data is partitioned."
+definition = "`partitionColumns` is the field in a Delta Lake table's metadata that lists the names of the columns by which its data is partitioned. It holds names only, so to partition by day, a table needs a column that holds the day."
 section = "partitioning-in-other-formats"
 example = "delta-partition-overwrite"
 
@@ -251,7 +251,7 @@ contrasts-with = ["partition-spec"]
 id = "key"
 term = "key"
 context = "data-pipelines"
-definition = "In this book, a row is identified by its key, the columns that name it: for the pageviews table, `hour_utc`, `domain_code` and `page_title` together."
+definition = "A key is the column, or set of columns, whose values identify one row in a table. Updates and merges use it to find the existing row that an incoming row changes."
 section = "late-data-as-correction"
 example = "duplicate-source-keys"
 
@@ -263,14 +263,14 @@ id = "correction"
 term = "correction"
 aliases = ["corrections"]
 context = "data-pipelines"
-definition = "A correction is a set of rows with keys, and for each key the table either already holds a row, which should change, or does not, which should be added."
+definition = "In this book, a correction is a batch of rows that arrives after a table was loaded, to change some of its rows and add any that it lacks, matched by key. A write that does both is usually called an upsert."
 section = "late-data-as-correction"
 example = "redeliver-hour-upsert"
 
 [[concepts]]
 id = "delete"
 term = "delete"
-definition = "A delete removes the rows that match a predicate."
+definition = "A delete is a change that removes the rows that match a condition, called a predicate, such as every row for one customer. In an open table format, earlier states of the table still hold those rows until the old files are cleaned up."
 section = "delete-rows-iceberg-and-delta"
 example = "delete-low-views"
 
@@ -281,7 +281,7 @@ prerequisite-of = ["copy-on-write", "merge-on-read"]
 [[concepts]]
 id = "copy-on-write"
 term = "copy-on-write"
-definition = "In copy-on-write, the writer rewrites each data file that held a matching row, leaving out the deleted rows or writing the changed ones."
+definition = "Copy-on-write is a way for a table format to apply deletes and updates: the writer makes a new copy, with the change made, of every data file that holds an affected row. Writes cost more, and reads stay fast because nothing has to be merged."
 section = "delete-rows-iceberg-and-delta"
 example = "delete-low-views"
 
@@ -293,7 +293,7 @@ implemented-by = [{ to = "pyiceberg", versions = ">=0.12" }, { to = "deltalake",
 [[concepts]]
 id = "merge-on-read"
 term = "merge-on-read"
-definition = "In merge-on-read, the writer leaves the data file alone and writes a delete file that records which rows are gone."
+definition = "Merge-on-read is a way for a table format to apply deletes and updates: the writer leaves the data files alone and records the changes in separate small files. Writes are cheap, and every read has to combine the two."
 section = "delete-rows-iceberg-and-delta"
 example = "delete-low-views"
 
@@ -305,7 +305,7 @@ same-as = ["https://rollingedition.com/concepts/data-warehousing/merge-on-read"]
 id = "delete-file"
 term = "delete file"
 aliases = ["delete files"]
-definition = "a delete file that records which rows are gone"
+definition = "A delete file, in a table format such as Apache Iceberg or DuckLake, records which rows in the table's data files have been deleted. Readers skip those rows, so a delete doesn't have to rewrite the data files straight away."
 section = "delete-rows-iceberg-and-delta"
 example = "delete-low-views"
 
@@ -317,7 +317,7 @@ part-of = ["merge-on-read"]
 id = "deletion-vector"
 term = "deletion vector"
 aliases = ["deletion vectors"]
-definition = "Delta Lake also has deletion vectors, which, like DuckLake's experimental ones, record deleted row positions."
+definition = "A deletion vector, in a table format such as Delta Lake, is a compact record of which rows in one data file have been deleted, by their position in the file. Readers skip those rows, so a delete doesn't have to rewrite the data file."
 section = "copy-on-write-and-merge-on-read"
 
 [concepts.relations]
@@ -329,7 +329,7 @@ id = "upsert"
 term = "upsert"
 aliases = ["upserts"]
 context = "data-pipelines"
-definition = "An upsert updates the row whose key matches and inserts the row whose key does not."
+definition = "An upsert is a write that updates the rows that a table already has and inserts those it lacks, matching them by key, the columns that identify a row."
 section = "upsert-corrected-hour"
 example = "redeliver-hour-upsert"
 wikidata = "Q94981996"
@@ -342,7 +342,7 @@ implemented-by = [{ to = "pyiceberg", versions = ">=0.12" }]
 id = "merge-statement"
 term = "MERGE"
 context = "data-pipelines"
-definition = "A `MERGE` statement names the target table, the source batch and the key in its `ON` clause, and each `WHEN` clause says what to do with a matched or an unmatched row."
+definition = "`MERGE` is a SQL statement that applies a batch of rows to a table in one step. It matches each incoming row to the table, usually by key, and says what to do in each case, such as update the row that matches and insert the one that doesn't."
 section = "merge-in-ducklake"
 example = "merge-correction-ducklake"
 wikidata = "Q2607100"
@@ -354,7 +354,7 @@ implemented-by = [{ to = "duckdb", versions = ">=2.0" }]
 id = "dimension-table"
 term = "dimension table"
 context = "data-warehousing"
-definition = "A dimension table holds labels, not counts"
+definition = "A dimension table is a table in a data warehouse that describes the things being measured, such as customers, products or dates, usually with one row for each. Queries join it to a fact table, which holds the events or amounts, to filter and group them."
 section = "merge-domains-table"
 example = "merge-domains-label"
 
@@ -362,7 +362,7 @@ example = "merge-domains-label"
 id = "data-file"
 term = "data file"
 aliases = ["data files"]
-definition = "A data file is a file, Parquet in this book, that holds rows of a table."
+definition = "A data file is a file, often Parquet, that holds some of a table's rows, as opposed to the metadata that tracks which files make up the table. A table is usually spread over many of them."
 section = "compaction"
 example = "file-counts-before-after"
 
@@ -372,7 +372,7 @@ prerequisite-of = ["snapshot", "copy-on-write", "compaction"]
 [[concepts]]
 id = "compaction"
 term = "compaction"
-definition = "Compaction rewrites many small data files into fewer, larger ones."
+definition = "Compaction, in an open table format, is rewriting many small data files into fewer, larger ones without changing the table's rows. A query then has fewer files to open, and the table's metadata has fewer to list."
 section = "hourly-appends-leave-small-files"
 example = "file-counts-before-after"
 
@@ -383,7 +383,7 @@ broader = ["commit"]
 id = "expiry"
 term = "expiry"
 aliases = ["snapshot expiry"]
-definition = "expiry removes snapshots from the metadata, so time travel can't reach them"
+definition = "Expiry, or snapshot expiry, removes old saved states of a table, called snapshots, from the table's metadata, so queries can no longer go back to them. Data files that no remaining snapshot uses can then be deleted to free storage."
 section = "snapshots-keep-files-alive"
 example = "expire-iceberg-snapshots"
 
@@ -396,7 +396,7 @@ implemented-by = [{ to = "pyiceberg", versions = ">=0.12" }, { to = "duckdb", ve
 id = "cleanup"
 term = "cleanup"
 context = "table-formats"   # elsewhere in data engineering, cleanup means cleaning data values, not deleting a table's unlisted files
-definition = "After expiry, cleanup deletes the files that no remaining snapshot lists, and in Delta Lake vacuum also deletes a file that an older version still lists once its tombstone is past the retention."
+definition = "Cleanup, in an open table format, is the maintenance step that deletes files the table no longer needs, to free storage. In Apache Iceberg and DuckLake, those are files that no remaining snapshot lists. In Delta Lake, an older version may still list them, and that version can't be read in full afterwards."
 section = "snapshots-keep-files-alive"
 example = "ducklake-expire-cleanup"
 
@@ -404,7 +404,7 @@ example = "ducklake-expire-cleanup"
 id = "orphan"
 term = "orphan"
 aliases = ["orphan file", "orphan files", "orphans"]
-definition = "A file that no snapshot lists is an orphan."
+definition = "An orphan, or orphan file, is a file in a table's storage location that is neither part of the table's metadata nor listed in it, left by a failed write or by the removal of old snapshots. Queries never read it, but it takes up space until a cleanup job deletes it."
 section = "find-orphan-files"
 example = "expire-iceberg-snapshots"
 
@@ -415,7 +415,7 @@ same-as = ["https://rollingedition.com/concepts/data-warehousing/unreferenced-fi
 id = "tombstone"
 term = "tombstone"
 aliases = ["remove action"]
-definition = "A Delta commit that removes or replaces a file adds a `remove` action to the log, a tombstone that says the file is no longer part of the table, and the file stays on disk."
+definition = "A tombstone, in Delta Lake, is an entry that a commit adds to the table's log when it removes or replaces a data file. It says that the file is no longer part of the table, while the file itself stays on disk until a vacuum deletes it."
 section = "vacuum-in-delta-lake"
 
 [concepts.relations]
@@ -425,7 +425,7 @@ prerequisite-of = ["table-formats/vacuum"]
 id = "vacuum"
 term = "vacuum"
 context = "table-formats"   # in database engines such as PostgreSQL, VACUUM reclaims storage from dead rows, a different operation
-definition = "Vacuum deletes the files whose tombstones are older than the retention, and the files older than it that the log never mentions."
+definition = "Vacuum, in Delta Lake, is the command that permanently deletes files that the table stopped using longer ago than a set retention period. It frees storage, but versions that need those files can't be read in full afterwards."
 section = "vacuum-in-delta-lake"
 example = "vacuum-delta-dry-run"
 applies_to = ["deltalake"]
@@ -437,7 +437,7 @@ implemented-by = [{ to = "deltalake", versions = ">=1.6" }]
 [[concepts]]
 id = "dry-run"
 term = "dry run"
-definition = "A dry run lists what a real call, such as a vacuum, would delete and deletes none of it."
+definition = "A dry run is a run of a command that reports what it would do without doing it. Before a vacuum or another cleanup, it lists what would be deleted and deletes none of it."
 section = "vacuum-dry-run-first"
 example = "vacuum-delta-dry-run"
 applies_to = ["deltalake", "duckdb"]
@@ -450,7 +450,7 @@ contrasts-with = ["table-formats/vacuum"]
 id = "rest-catalog"
 term = "Iceberg REST catalog"
 aliases = ["REST catalog"]
-definition = "The Iceberg REST catalog is a catalog of another kind, an HTTP API that a service implements, instead of a file."
+definition = "The Iceberg REST catalog is a standard HTTP API through which query engines find Apache Iceberg tables and commit changes to them. Any service can implement it, so one client can work with many catalogs."
 section = "what-a-catalog-holds"
 
 [concepts.relations]
@@ -461,7 +461,7 @@ contrasts-with = ["sql-catalog"]
 id = "sql-catalog"
 term = "SQL catalog"
 aliases = ["SqlCatalog"]
-definition = "The pyiceberg `SqlCatalog` keeps its list of tables in a database."
+definition = "A SQL catalog is an Apache Iceberg catalog that keeps its list of tables, with the location of each one's current metadata file, in a relational database such as SQLite. It needs no separate catalog service."
 section = "register-iceberg-in-sql-catalog"
 example = "register-iceberg-table"
 applies_to = ["pyiceberg"]
@@ -473,14 +473,14 @@ implemented-by = [{ to = "pyiceberg", versions = ">=0.12" }]
 [[concepts]]
 id = "registered-name"
 term = "registered name"
-definition = "A registered name is a second route to the table as it was when registered, not a live second route: the first commit through either name makes it a second table that shares the old data files."
+definition = "In this book, a registered name is a second name for an Apache Iceberg table, added to a catalog by pointing it at one of the table's metadata files. It doesn't follow changes made through the original name, so the first commit through either name splits the table in two."
 section = "register-from-metadata-file"
 example = "registered-names-split"
 
 [[concepts]]
 id = "data-path"
 term = "data path"
-definition = "The data path, the folder where DuckLake writes Parquet files, is stored in the catalog."
+definition = "The data path, in DuckLake, is the storage location where a catalog's tables keep their Parquet files, such as a folder. It's given when the catalog is created and is recorded in the catalog, so later connections need only the catalog."
 section = "attach-ducklake-catalog"
 example = "attach-ducklake"
 applies_to = ["duckdb"]
@@ -492,7 +492,7 @@ part-of = ["table-formats/catalog"]
 id = "copy"
 term = "copy"
 context = "table-formats"   # elsewhere copy means a file copy or a SQL COPY bulk load; here it is a row copy from one table format into another
-definition = "A copy reads the rows of one table at one moment and writes them into another table, here in another format."
+definition = "A copy of a table is a second table filled with the first one's rows as they stood at one moment. It is independent from then on: later changes to the original don't reach it."
 section = "what-a-copy-keeps-and-loses"
 example = "iceberg-to-ducklake-copy"
 
@@ -503,14 +503,14 @@ contrasts-with = ["data-engineering/registered-name"]
 [[concepts]]
 id = "cutover-problem"
 term = "cutover problem"
-definition = "Commits that land after a copy's scan and never reach the copy are the cutover problem"
+definition = "In this book, the cutover problem is that writes keep reaching the original table after a job has copied it, so the copy is out of date when readers switch to it. The writers have to stop before the copy, or their later changes have to be copied too."
 section = "iceberg-to-ducklake"
 
 [[concepts]]
 id = "digest"
 term = "digest"
 aliases = ["sorted digest"]
-definition = "The digest of a table is a hash of its sorted rows"
+definition = "A digest is a short value computed from data by a hash function, used to check whether two copies hold the same content. For a table, sorting the rows first makes the digest ignore the order they're stored in."
 section = "check-copy-with-digest"
 example = "verify-copies-by-digest"
 
@@ -518,13 +518,13 @@ example = "verify-copies-by-digest"
 id = "reader-feature"
 term = "reader feature"
 aliases = ["reader features"]
-definition = "A reader feature in a Delta table's protocol is a requirement that every reader implement it, so a reader without it cannot read the table correctly."
+definition = "A reader feature, in Delta Lake, is a capability that a table lists as required for reading it, such as support for deletion vectors. A tool that lacks it can't read the table correctly."
 section = "delta-deletion-vectors"
 example = "feature-check"
 
 [[concepts]]
 id = "reader-check"
 term = "reader check"
-definition = "A reader check, in the sense used here, opens the table through the reader's own interface, before the first production write."
+definition = "In this book, a reader check is a test that a tool can open a table through the tool's own interface, run before anything is written to the table in production. It catches a tool that lacks support for the format or for one of its features."
 section = "delta-deletion-vectors"
 example = "feature-check"

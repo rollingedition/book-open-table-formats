@@ -91,7 +91,7 @@ pyiceberg deletes by rewriting the data files it touches at these pins, although
 
 ## Deletion vectors need a protocol upgrade {#delta-deletion-vectors}
 
-The Delta Lake protocol, at the release tag its link names, says a table with deletion vectors needs reader version 3 and writer version 7, with the `deletionVectors` feature in both feature lists. It also says a reader must implement every feature in the reader list before it reads the table ([Delta protocol](https://raw.githubusercontent.com/delta-io/delta/v4.4.1/PROTOCOL.md)). A reader feature in a Delta table's protocol is a requirement that every reader implement it, so a reader without it cannot read the table correctly.
+The Delta Lake protocol, at the release tag its link names, says a table with deletion vectors needs reader version 3 and writer version 7, with the `deletionVectors` feature in both feature lists. It also says a reader must implement every feature in the reader list before it reads the table ([Delta protocol](https://raw.githubusercontent.com/delta-io/delta/v4.4.1/PROTOCOL.md)). A reader feature, in Delta Lake, is a capability that a table lists as required for reading it, such as support for deletion vectors. A tool that lacks it can't read the table correctly. The list is part of the table's protocol.
 
 [Example: feature-check](../examples/feature-check.py)
 
@@ -103,7 +103,7 @@ Every feature in the list matters, not only the deletion vector. A reader that l
 
 So a deletion vector setting is a protocol change for every reader of the table, and the write succeeds before any reader is tested. Turn it on only when every reader in your set implements the `deletionVectors` feature. Otherwise keep copy-on-write.
 
-A reader check, in the sense used here, opens the table through the reader's own interface, before the first production write. For the Delta Lake copy in the case, that check is a read through `QueryBuilder` and a read of the protocol, both in the feature-check example.
+In this book, a reader check is a test that a tool can open a table through the tool's own interface, run before anything is written to the table in production. It catches a tool that lacks support for the format or for one of its features. For the Delta Lake copy in the case, that check is a read through `QueryBuilder` and a read of the protocol, both in the feature-check example.
 
 **Working rule:** Enable deletion vectors only after you have checked each reader's feature support on its own version. Read the table's protocol back after each change, and keep copy-on-write for any table that a reader outside your tested set will open.
 
